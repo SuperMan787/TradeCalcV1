@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradeCalc — BTC & Silver</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Bebas+Neue&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080a0e;
+  --s1: #10131a;
+  --s2: #181c25;
+  --s3: #1f2430;
+  --border: #262b38;
+  --border2: #2f3545;
+  --orange: #ff6920;
+  --orange2: #ff8c42;
+  --green: #00e5a0;
+  --green2: #00c896;
+  --red: #ff3d5a;
+  --red2: #ff6478;
+  --blue: #3d9eff;
+  --silver: #c0cfe0;
+  --silver2: #8fa3bc;
+  --gold: #f5c518;
+  --gold2: #e6a800;
+  --gold3: #ffd84d;
+  --text: #dde2ed;
+  --muted: #5a6278;
+  --muted2: #7a8299;
+}
+body.silver-mode { --accent: #c0cfe0; }
+body.gold-mode   { --accent: #f5c518; }
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background 0.4s;
+}
+body.btc-mode {
+  background-image:
+    radial-gradient(ellipse 700px 500px at 100% 0%, rgba(255,105,32,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 500px 400px at 0% 100%, rgba(0,229,160,0.04) 0%, transparent 60%);
+}
+body.silver-mode {
+  background-image:
+    radial-gradient(ellipse 700px 500px at 100% 0%, rgba(192,207,224,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 500px 400px at 0% 100%, rgba(61,158,255,0.04) 0%, transparent 60%);
+}
+body.gold-mode {
+  background-image:
+    radial-gradient(ellipse 700px 500px at 100% 0%, rgba(245,197,24,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 500px 400px at 0% 100%, rgba(230,168,0,0.05) 0%, transparent 60%);
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: linear-gradient(rgba(255,255,255,0.012) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255,255,255,0.012) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+
+.page { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 36px 20px 60px; }
+
+/* ── ASSET SWITCHER ── */
+.asset-switcher {
+  display: flex; gap: 0; margin-bottom: 32px;
+  background: var(--s2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 5px; width: fit-content;
+}
+.asset-btn {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 28px; border-radius: 8px; border: none;
+  background: transparent; color: var(--muted2);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; font-weight: 600; letter-spacing: 1.5px;
+  text-transform: uppercase; cursor: pointer;
+  transition: all 0.25s;
+}
+.asset-btn .ab-icon { font-size: 20px; line-height: 1; }
+.asset-btn .ab-info { display: flex; flex-direction: column; text-align: left; }
+.asset-btn .ab-name { font-size: 13px; font-weight: 700; }
+.asset-btn .ab-desc { font-size: 8px; color: var(--muted); letter-spacing: 1px; margin-top: 1px; }
+
+.asset-btn.btc-btn.active {
+  background: linear-gradient(135deg, rgba(255,105,32,0.18) 0%, rgba(255,105,32,0.08) 100%);
+  border: 1px solid rgba(255,105,32,0.35);
+  color: var(--orange2);
+  box-shadow: 0 2px 16px rgba(255,105,32,0.15);
+}
+.asset-btn.btc-btn.active .ab-name { color: var(--orange); }
+.asset-btn.btc-btn.active .ab-desc { color: var(--orange2); }
+
+.asset-btn.ag-btn.active {
+  background: linear-gradient(135deg, rgba(192,207,224,0.15) 0%, rgba(192,207,224,0.06) 100%);
+  border: 1px solid rgba(192,207,224,0.3);
+  color: var(--silver);
+  box-shadow: 0 2px 16px rgba(192,207,224,0.1);
+}
+.asset-btn.ag-btn.active .ab-name { color: var(--silver); }
+.asset-btn.ag-btn.active .ab-desc { color: var(--silver2); }
+.asset-btn.gold-btn.active {
+  background: linear-gradient(135deg, rgba(245,197,24,0.18) 0%, rgba(245,197,24,0.07) 100%);
+  border: 1px solid rgba(245,197,24,0.35);
+  color: var(--gold);
+  box-shadow: 0 2px 16px rgba(245,197,24,0.18);
+}
+.asset-btn.gold-btn.active .ab-name { color: var(--gold); }
+.asset-btn.gold-btn.active .ab-desc { color: var(--gold2); }
+
+.asset-btn:hover:not(.active) { background: var(--s3); color: var(--text); }
+
+/* ── HEADER ── */
+.hdr { margin-bottom: 28px; }
+.hdr-top { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.hdr-title { font-family: 'Bebas Neue', sans-serif; font-size: 50px; letter-spacing: 2px; line-height: 1; transition: all 0.3s; }
+.hdr-title .accent { transition: color 0.3s; }
+body.btc-mode .hdr-title .accent { color: var(--orange); }
+body.silver-mode .hdr-title .accent { color: var(--silver); }
+body.gold-mode .hdr-title .accent { color: var(--gold); }
+.hdr-sub { color: var(--muted2); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; margin-top: 6px; transition: all 0.3s; }
+.live-dot { display: flex; align-items: center; gap: 7px; font-size: 10px; letter-spacing: 1px; }
+body.btc-mode .live-dot { color: var(--green); }
+body.silver-mode .live-dot { color: var(--silver); }
+body.gold-mode .live-dot { color: var(--gold); }
+.live-dot::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%;
+  animation: pulse 1.5s infinite;
+}
+body.btc-mode .live-dot::before { background: var(--green); box-shadow: 0 0 8px var(--green); }
+body.silver-mode .live-dot::before { background: var(--silver); box-shadow: 0 0 8px var(--silver); }
+body.gold-mode .live-dot::before { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ── CONTRACT INFO BANNER ── */
+.contract-info {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;
+  padding: 12px 16px;
+  border-radius: 8px; border: 1px solid var(--border);
+  background: var(--s2);
+  transition: all 0.3s;
+}
+.ci-item { font-size: 9px; color: var(--muted); }
+.ci-item span { font-weight: 600; }
+body.btc-mode .ci-item span { color: var(--orange2); }
+body.silver-mode .ci-item span { color: var(--silver); }
+body.gold-mode .ci-item span { color: var(--gold); }
+.ci-sep { color: var(--border2); font-size: 9px; }
+
+/* ── DIRECTION ── */
+.dir-row { display: flex; gap: 10px; margin-bottom: 20px; }
+.dir-btn {
+  flex: 1; padding: 12px; border-radius: 8px; border: 1px solid var(--border2);
+  background: var(--s2); color: var(--muted2); font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+  cursor: pointer; transition: all 0.2s;
+}
+.dir-btn.long.active { background: rgba(0,229,160,0.1); border-color: var(--green); color: var(--green); box-shadow: 0 0 20px rgba(0,229,160,0.1); }
+.dir-btn.short.active { background: rgba(255,61,90,0.1); border-color: var(--red); color: var(--red); box-shadow: 0 0 20px rgba(255,61,90,0.1); }
+.dir-btn:hover:not(.active) { border-color: var(--border2); background: var(--s3); color: var(--text); }
+
+/* ── INPUTS ── */
+.inputs-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.input-block { display: flex; flex-direction: column; gap: 7px; }
+.input-label { font-size: 8.5px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+body.btc-mode .input-label em { color: var(--orange); font-style: normal; }
+body.silver-mode .input-label em { color: var(--silver2); font-style: normal; }
+body.gold-mode .input-label em { color: var(--gold2); font-style: normal; }
+
+.inp-wrap { position: relative; }
+.inp-wrap input {
+  width: 100%; background: var(--s2); border: 1px solid var(--border2);
+  border-radius: 8px; color: var(--text); font-family: 'JetBrains Mono', monospace;
+  font-size: 18px; font-weight: 600; padding: 14px 52px 14px 16px;
+  outline: none; transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  -moz-appearance: textfield;
+}
+.inp-wrap input::-webkit-outer-spin-button,
+.inp-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; }
+body.btc-mode .inp-wrap input:focus {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px rgba(255,105,32,0.12), inset 0 1px 3px rgba(0,0,0,0.3);
+  background: var(--s3);
+}
+body.silver-mode .inp-wrap input:focus {
+  border-color: var(--silver2);
+  box-shadow: 0 0 0 3px rgba(192,207,224,0.1), inset 0 1px 3px rgba(0,0,0,0.3);
+  background: var(--s3);
+}
+body.gold-mode .inp-wrap input:focus {
+  border-color: var(--gold2);
+  box-shadow: 0 0 0 3px rgba(245,197,24,0.12), inset 0 1px 3px rgba(0,0,0,0.3);
+  background: var(--s3);
+}
+.inp-unit { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 10px; color: var(--muted); letter-spacing: 0.5px; pointer-events: none; }
+
+/* ── STEPPER BUTTONS ── */
+.stepper-wrap { display: flex; align-items: stretch; gap: 6px; }
+.stepper-wrap .inp-wrap { flex: 1; min-width: 0; }
+.step-col { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; justify-content: center; height: 52px; }
+.step-btn {
+  width: 34px; height: 22px;
+  background: var(--s3); border: 1px solid var(--border2);
+  border-radius: 5px; color: var(--muted2);
+  font-size: 15px; font-weight: 700; line-height: 1;
+  cursor: pointer; transition: all 0.15s;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  user-select: none; flex-shrink: 0;
+}
+.step-btn:hover { color: var(--text); border-color: var(--border2); }
+.step-btn:active { transform: scale(0.92); }
+body.btc-mode .step-btn:hover    { background: rgba(255,105,32,0.15); border-color: var(--orange); color: var(--orange); }
+body.silver-mode .step-btn:hover { background: rgba(192,207,224,0.12); border-color: var(--silver2); color: var(--silver); }
+body.gold-mode .step-btn:hover   { background: rgba(245,197,24,0.12); border-color: var(--gold2); color: var(--gold); }
+.step-btn.minus { }
+.step-btn.plus  { }
+.step-label {
+  font-size: 7.5px; letter-spacing: 1px; color: var(--muted);
+  text-align: center; margin-top: 3px; text-transform: uppercase;
+}
+.inp-readonly { opacity: 0.6; pointer-events: none; }
+
+/* ── CALC BUTTON ── */
+.calc-btn {
+  width: 100%; padding: 16px; border-radius: 10px; border: none;
+  color: #fff; font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 3px;
+  cursor: pointer; transition: all 0.25s; margin-bottom: 28px;
+}
+body.btc-mode .calc-btn {
+  background: linear-gradient(135deg, var(--orange) 0%, #e5501a 100%);
+  box-shadow: 0 4px 20px rgba(255,105,32,0.3);
+}
+body.btc-mode .calc-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(255,105,32,0.45); }
+body.silver-mode .calc-btn {
+  background: linear-gradient(135deg, #8fa3bc 0%, #607385 100%);
+  box-shadow: 0 4px 20px rgba(192,207,224,0.2);
+}
+body.silver-mode .calc-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(192,207,224,0.3); }
+body.gold-mode .calc-btn {
+  background: linear-gradient(135deg, var(--gold) 0%, var(--gold2) 100%);
+  color: #1a1200;
+  box-shadow: 0 4px 20px rgba(245,197,24,0.3);
+}
+body.gold-mode .calc-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(245,197,24,0.45); }
+.calc-btn:active { transform: translateY(0); }
+
+/* ── RESULTS ── */
+.results { display: none; }
+.results.show { display: block; animation: fadeUp 0.35s ease; }
+@keyframes fadeUp { from { opacity:0; transform: translateY(16px); } to { opacity:1; transform: translateY(0); } }
+
+.section-tag {
+  font-size: 8px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 12px; padding-left: 2px;
+}
+
+/* ── BIG CARDS ── */
+.big-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.big-card {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: 12px; padding: 22px 22px 18px; position: relative; overflow: hidden;
+}
+.big-card::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.02) 0%, transparent 60%);
+  pointer-events: none;
+}
+.big-card.sl-card { border-color: rgba(255,61,90,0.3); }
+.big-card.tp-card { border-color: rgba(0,229,160,0.3); }
+.bc-label { font-size: 8px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; }
+.sl-card .bc-label { color: var(--red2); }
+.tp-card .bc-label { color: var(--green); }
+.bc-pts { font-family: 'Bebas Neue', sans-serif; font-size: 52px; line-height: 1; letter-spacing: 1px; margin-bottom: 4px; }
+.sl-card .bc-pts { color: var(--red); }
+.tp-card .bc-pts { color: var(--green); }
+.bc-price { font-size: 12px; color: var(--muted2); }
+.bc-price span { color: var(--text); font-weight: 600; }
+.bc-usd { font-size: 11px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.sl-card .bc-usd { color: var(--red2); }
+.tp-card .bc-usd { color: var(--green); }
+
+/* ── METRICS ── */
+.metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+.metric { background: var(--s2); border: 1px solid var(--border); border-radius: 8px; padding: 14px 14px 12px; }
+.m-label { font-size: 8px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.m-val { font-size: 16px; font-weight: 700; }
+.m-sub { font-size: 9px; color: var(--muted); margin-top: 3px; }
+.val-orange { color: var(--orange); }
+.val-green { color: var(--green); }
+.val-blue { color: var(--blue); }
+.val-silver { color: var(--silver); }
+.val-gold   { color: var(--gold); }
+.val-text { color: var(--text); }
+
+/* ── LADDER ── */
+.ladder { background: var(--s1); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 14px; }
+.ladder-header {
+  display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  background: var(--s2); border-bottom: 1px solid var(--border); padding: 10px 16px;
+}
+.ladder-header span { font-size: 8px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); text-align: right; }
+.ladder-header span:first-child { text-align: left; }
+.ladder-row {
+  display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  padding: 10px 16px; border-bottom: 1px solid rgba(38,43,56,0.5); transition: background 0.12s;
+}
+.ladder-row:last-child { border-bottom: none; }
+.ladder-row:hover { background: rgba(255,255,255,0.02); }
+.ladder-row span { font-size: 11px; text-align: right; }
+.ladder-row span:first-child { text-align: left; }
+.ladder-row.sl-zone span { color: var(--red2); }
+.ladder-row.sl-zone span:first-child { color: var(--red); font-weight: 600; }
+.ladder-row.entry-zone { background: rgba(255,105,32,0.05); }
+body.silver-mode .ladder-row.entry-zone { background: rgba(192,207,224,0.04); }
+body.gold-mode .ladder-row.entry-zone { background: rgba(245,197,24,0.05); }
+.ladder-row.entry-zone span { color: var(--orange2); font-weight: 700; }
+body.silver-mode .ladder-row.entry-zone span { color: var(--silver); }
+body.gold-mode .ladder-row.entry-zone span { color: var(--gold); }
+.ladder-row.tp-zone span { color: var(--green2); }
+.ladder-row.tp-zone span:first-child { color: var(--green); font-weight: 600; }
+.zone-pill {
+  display: inline-block; font-size: 7px; font-weight: 700;
+  padding: 1px 5px; border-radius: 3px; letter-spacing: 1px;
+  text-transform: uppercase; margin-left: 5px; vertical-align: middle;
+}
+.pill-sl { background: rgba(255,61,90,0.15); color: var(--red); border: 1px solid rgba(255,61,90,0.2); }
+.pill-entry { background: rgba(255,105,32,0.12); color: var(--orange); border: 1px solid rgba(255,105,32,0.2); }
+body.silver-mode .pill-entry { background: rgba(192,207,224,0.1); color: var(--silver); border: 1px solid rgba(192,207,224,0.2); }
+body.gold-mode .pill-entry { background: rgba(245,197,24,0.12); color: var(--gold2); border: 1px solid rgba(245,197,24,0.25); }
+.pill-tp { background: rgba(0,229,160,0.12); color: var(--green); border: 1px solid rgba(0,229,160,0.2); }
+
+/* ── SUMMARY BOX ── */
+.be-box {
+  background: var(--s2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px 18px; font-size: 11px; line-height: 2.1;
+  color: var(--muted2);
+}
+body.btc-mode .be-box { border-left: 3px solid var(--orange); }
+body.silver-mode .be-box { border-left: 3px solid var(--silver2); }
+body.gold-mode .be-box { border-left: 3px solid var(--gold2); }
+.be-box strong { color: var(--text); }
+.be-box .be-val { font-weight: 600; }
+body.btc-mode .be-box .be-val { color: var(--orange2); }
+body.silver-mode .be-box .be-val { color: var(--silver); }
+body.gold-mode .be-box .be-val { color: var(--gold); }
+
+/* ── SILVER SPEC NOTE ── */
+.spec-note {
+  background: rgba(192,207,224,0.04); border: 1px solid rgba(192,207,224,0.15);
+  border-radius: 8px; padding: 12px 16px; margin-bottom: 20px;
+  font-size: 10px; color: var(--muted2); line-height: 1.8;
+  display: none;
+}
+body.silver-mode .spec-note { display: block; }
+body.gold-mode .spec-note { display: block; }
+.spec-note strong { color: var(--silver); }
+
+@media (max-width: 600px) {
+  .inputs-grid { grid-template-columns: 1fr 1fr; }
+  .big-cards { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: 1fr 1fr; }
+  .hdr-title { font-size: 36px; }
+  .bc-pts { font-size: 38px; }
+  .asset-btn { padding: 10px 16px; }
+  .asset-btn .ab-icon { font-size: 16px; }
+}
+</style>
+</head>
+<body class="btc-mode">
+<div class="page">
+
+  <!-- ── ASSET SWITCHER ── -->
+  <div class="asset-switcher">
+    <button class="asset-btn btc-btn active" onclick="setAsset('btc')">
+      <span class="ab-icon">₿</span>
+      <div class="ab-info">
+        <span class="ab-name">BTC / USD</span>
+        <span class="ab-desc">CRYPTO · PERPETUAL</span>
+      </div>
+    </button>
+    <button class="asset-btn ag-btn" onclick="setAsset('silver')">
+      <span class="ab-icon">🥈</span>
+      <div class="ab-info">
+        <span class="ab-name">SILVER / SLVON</span>
+        <span class="ab-desc">COMMODITY · CFD</span>
+      </div>
+    </button>
+  </div>
+
+  <!-- ── HEADER ── -->
+  <div class="hdr">
+    <div class="hdr-top">
+      <div>
+        <div class="hdr-title">TRADE<span class="accent" id="hdrAccent">CALC</span></div>
+        <div class="hdr-sub" id="hdrSub">BTC/USD · Perpetual Futures · 100× Leverage</div>
+      </div>
+      <div class="live-dot">LIVE CALC</div>
+    </div>
+  </div>
+
+  <!-- ── CONTRACT INFO ── -->
+  <div class="contract-info" id="contractInfo"></div>
+
+  <!-- ── SILVER SPEC NOTE ── -->
+  <div class="spec-note" id="specNote">
+    <strong id="specTitle">Contract Specs</strong><br>
+    <span id="specBody">Loading...</span>
+  </div>
+
+  <!-- ── DIRECTION ── -->
+  <div class="dir-row">
+    <button class="dir-btn long active" onclick="setDir('long')">▲ LONG / BUY</button>
+    <button class="dir-btn short" onclick="setDir('short')">▼ SHORT / SELL</button>
+  </div>
+
+  <!-- ── INPUTS ── -->
+  <div class="inputs-grid" id="inputsGrid">
+    <div class="input-block">
+      <div class="input-label">Entry Price <em id="lbl_entry">USD</em></div>
+      <div class="inp-wrap">
+        <input type="number" id="entry" value="68242.5" step="0.5" oninput="autoCalc()">
+        <span class="inp-unit" id="unit_entry">USD</span>
+      </div>
+    </div>
+    <div class="input-block">
+      <div class="input-label">Lot Size <em>Lots</em></div>
+      <div class="stepper-wrap">
+        <div class="inp-wrap">
+          <input type="number" id="lots" value="9" min="1" step="1" oninput="autoCalc()">
+          <span class="inp-unit">LOT</span>
+        </div>
+        <div class="step-col">
+          <button class="step-btn plus"  onclick="stepField('lots', window._lotStep||1)">+</button>
+          <button class="step-btn minus" onclick="stepField('lots', -(window._lotStep||1))">−</button>
+        </div>
+      </div>
+      <div class="step-label" id="lots_step_label">±1 lot</div>
+    </div>
+    <div class="input-block">
+      <div class="input-label">SL Amount <em>USD loss</em></div>
+      <div class="stepper-wrap">
+        <div class="inp-wrap">
+          <input type="number" id="sl_usd" value="1" min="0.01" step="0.2" oninput="autoCalc()">
+          <span class="inp-unit">USD</span>
+        </div>
+        <div class="step-col">
+          <button class="step-btn plus"  onclick="stepField('sl_usd', 0.2)">+</button>
+          <button class="step-btn minus" onclick="stepField('sl_usd', -0.2)">−</button>
+        </div>
+      </div>
+      <div class="step-label">±$0.2</div>
+    </div>
+    <div class="input-block">
+      <div class="input-label">Risk : Reward <em>Ratio</em></div>
+      <div class="stepper-wrap">
+        <div class="inp-wrap">
+          <input type="number" id="rr" value="2" min="0.1" step="0.1" oninput="autoCalc()">
+          <span class="inp-unit">R:R</span>
+        </div>
+        <div class="step-col">
+          <button class="step-btn plus"  onclick="stepField('rr', 0.1)">+</button>
+          <button class="step-btn minus" onclick="stepField('rr', -0.1)">−</button>
+        </div>
+      </div>
+      <div class="step-label">±0.1</div>
+    </div>
+    <div class="input-block">
+      <div class="input-label">Leverage <em>×</em></div>
+      <div class="inp-wrap">
+        <input type="number" id="lev" value="100" min="1" max="200" step="1" oninput="autoCalc()">
+        <span class="inp-unit">×</span>
+      </div>
+    </div>
+    <div class="input-block" id="unitPerLotBlock">
+      <div class="input-label" id="unitPerLotLabel">BTC per Lot <em>size</em></div>
+      <div class="inp-wrap">
+        <input type="number" id="unit_per_lot" value="0.001" min="0.0001" step="0.001" oninput="autoCalc()">
+        <span class="inp-unit" id="unit_upl">BTC</span>
+      </div>
+    </div>
+  </div>
+
+  <button class="calc-btn" onclick="calculate()" id="calcBtn">CALCULATE</button>
+
+  <!-- ── RESULTS ── -->
+  <div class="results" id="results">
+
+    <div class="section-tag">KEY LEVELS</div>
+    <div class="big-cards">
+      <div class="big-card sl-card">
+        <div class="bc-label">⬇ STOP LOSS</div>
+        <div class="bc-pts" id="sl_pts">—</div>
+        <div class="bc-price">Price: <span id="sl_price">—</span></div>
+        <div class="bc-usd" id="sl_loss_display">—</div>
+      </div>
+      <div class="big-card tp-card">
+        <div class="bc-label">⬆ TAKE PROFIT</div>
+        <div class="bc-pts" id="tp_pts">—</div>
+        <div class="bc-price">Price: <span id="tp_price">—</span></div>
+        <div class="bc-usd" id="tp_gain_display">—</div>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="m-label">Risk : Reward</div>
+        <div class="m-val val-orange" id="rr_display">—</div>
+        <div class="m-sub">configured ratio</div>
+      </div>
+      <div class="metric">
+        <div class="m-label">Capital Used</div>
+        <div class="m-val val-blue" id="capital_used">—</div>
+        <div class="m-sub" id="capital_sub">notional value</div>
+      </div>
+      <div class="metric">
+        <div class="m-label">Margin Used</div>
+        <div class="m-val val-blue" id="margin_used">—</div>
+        <div class="m-sub" id="margin_sub">—</div>
+      </div>
+      <div class="metric">
+        <div class="m-label" id="expLabel">Exposure</div>
+        <div class="m-val val-text" id="exp_val">—</div>
+        <div class="m-sub" id="exp_sub">—</div>
+      </div>
+      <div class="metric">
+        <div class="m-label">Max Profit</div>
+        <div class="m-val val-green" id="max_profit">—</div>
+        <div class="m-sub">at take profit</div>
+      </div>
+    </div>
+
+    <div class="section-tag">PRICE LADDER</div>
+    <div class="ladder">
+      <div class="ladder-header">
+        <span>LEVEL</span>
+        <span id="lhPrice">PRICE (USD)</span>
+        <span id="lhPts">POINTS</span>
+        <span>P&L</span>
+      </div>
+      <div id="ladderBody"></div>
+    </div>
+
+    <div class="be-box" id="beBox"></div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let asset = 'btc';
+let direction = 'long';
+
+// ── ASSET CONFIGS ──
+const ASSETS = {
+  btc: {
+    name: 'BTC / USD',
+    sub: 'BTC/USD · Perpetual Futures · 100× Leverage',
+    defaultEntry: 68242.5,
+    defaultLots: 9,
+    defaultLev: 100,
+    defaultUpl: 0.001,
+    uplStep: 0.0001,
+    uplLabel: 'BTC per Lot',
+    uplUnit: 'BTC',
+    entryUnit: 'USD',
+    entryStep: 0.5,
+    priceDecimals: 1,
+    ptsDecimals: 1,
+    availMargin: 30.34,
+    bodyClass: 'btc-mode',
+    accentClass: 'val-orange',
+    marginFormula: (entry, upl, lev) => (entry * upl) / lev,
+    spec: (cfg) => ({
+      title: 'BTC Contract Specs',
+      body: `1 Lot = ${cfg.upl} BTC · Leverage: ${cfg.lev}x · P&L = (Exit − Entry) × ${cfg.upl} × Lots · SL of $1 on 1 lot = ${(1/(cfg.upl)).toFixed(0)} pts`
+    }),
+    contractInfo: (cfg) => [
+      { k: 'Asset',      v: 'Bitcoin (BTC)' },
+      { k: '1 Lot',      v: cfg.upl + ' BTC' },
+      { k: 'Leverage',   v: cfg.lev + '×' },
+      { k: 'Margin/Lot', v: '$' + ((cfg.entry * cfg.upl) / cfg.lev).toFixed(4) },
+      { k: 'Capital/Lot',v: '$' + (cfg.entry * cfg.upl).toFixed(2) },
+      { k: 'P&L/pt/lot', v: '$' + cfg.upl.toFixed(4) },
+    ],
+  },
+  silver: {
+    name: 'SILVER / SLVON',
+    sub: 'SLVON/USD · 1 Lot = 0.1 SLVON · 50x Leverage',
+    defaultEntry: 84.00,
+    defaultLots: 1,
+    defaultLev: 50,
+    defaultUpl: 0.1,
+    uplStep: 0.1,
+    uplLabel: 'SLVON per Lot',
+    uplUnit: 'SLVON',
+    entryUnit: 'USD',
+    entryStep: 0.01,
+    priceDecimals: 3,
+    ptsDecimals: 3,
+    availMargin: 30.34,
+    bodyClass: 'silver-mode',
+    accentClass: 'val-silver',
+    marginFormula: (entry, upl, lev) => (entry * upl) / lev,
+    spec: (cfg) => ({
+      title: 'SLVON Contract Specs (your exchange)',
+      body: `1 Lot = ${cfg.upl} SLVON · Leverage: ${cfg.lev}x · P&L = (Exit − Entry) × ${cfg.upl} × Lots · Entry ~$${Number(cfg.entry).toFixed(2)} · SL of $1 on 1 lot = ${(1/cfg.upl).toFixed(1)} pts`
+    }),
+    contractInfo: (cfg) => {
+      const mpl = (cfg.entry * cfg.upl) / cfg.lev;
+      const cap = cfg.entry * cfg.upl;
+      return [
+        { k: 'Asset',      v: 'SLVON (Silver)' },
+        { k: '1 Lot',      v: cfg.upl + ' SLVON' },
+        { k: 'Leverage',   v: cfg.lev + 'x' },
+        { k: 'Margin/Lot', v: '$' + mpl.toFixed(4) },
+        { k: 'Capital/Lot',v: '$' + cap.toFixed(4) },
+        { k: 'P&L/pt/lot', v: '$' + cfg.upl.toFixed(3) },
+      ];
+    },
+  },
+  gold: {
+    name: 'GOLD / PAXG',
+    sub: 'PAXG/USD · 1 Lot = 0.001 PAXG · 50x Leverage',
+    defaultEntry: 5100.00,
+    defaultLots: 1,
+    defaultLev: 50,
+    // 1 Lot = 0.001 PAXG (from your exchange screenshot)
+    // P&L = (Exit - Entry) × 0.001 × lots
+    // e.g. entry 5100 → exit 5200 (+100 pts), 1 lot = $0.10 profit
+    // Margin per lot = (5100 × 0.001) / 50 = $0.102
+    defaultUpl: 0.001,
+    uplStep: 0.001,
+    uplLabel: 'PAXG per Lot',
+    uplUnit: 'PAXG',
+    entryUnit: 'USD',
+    entryStep: 0.1,
+    priceDecimals: 2,
+    ptsDecimals: 2,
+    availMargin: 30.34,
+    bodyClass: 'gold-mode',
+    accentClass: 'val-gold',
+    marginFormula: (entry, upl, lev) => (entry * upl) / lev,
+    spec: (cfg) => ({
+      title: 'PAXG Contract Specs (your exchange)',
+      body: `1 Lot = ${cfg.upl} PAXG · Leverage: ${cfg.lev}x · P&L = (Exit − Entry) × ${cfg.upl} × Lots · Entry ~$${Number(cfg.entry).toFixed(2)} · SL of $1 on 1 lot = ${(1/cfg.upl).toFixed(0)} pts`
+    }),
+    contractInfo: (cfg) => {
+      const mpl = (cfg.entry * cfg.upl) / cfg.lev;
+      const cap = cfg.entry * cfg.upl;
+      return [
+        { k: 'Asset',      v: 'PAXG (Gold)' },
+        { k: '1 Lot',      v: cfg.upl + ' PAXG' },
+        { k: 'Leverage',   v: cfg.lev + 'x' },
+        { k: 'Margin/Lot', v: '$' + mpl.toFixed(4) },
+        { k: 'Capital/Lot',v: '$' + cap.toFixed(4) },
+        { k: 'P&L/pt/lot', v: '$' + cfg.upl.toFixed(4) },
+      ];
+    },
+  }
+};
+
+function setAsset(a) {
+  asset = a;
+  const cfg = ASSETS[a];
+
+  document.body.className = cfg.bodyClass;
+
+  document.querySelectorAll('.asset-btn').forEach(b => b.classList.remove('active'));
+  const btnMap = { btc: '.btc-btn', silver: '.ag-btn', gold: '.gold-btn' };
+  document.querySelector(btnMap[a]).classList.add('active');
+
+  const accentMap = { btc: 'CALC', silver: ' SLVON', gold: ' PAXG' };
+  document.getElementById('hdrAccent').textContent = accentMap[a];
+  document.getElementById('hdrSub').textContent = cfg.sub;
+
+  document.getElementById('entry').value = cfg.defaultEntry;
+  document.getElementById('entry').step = cfg.entryStep;
+  document.getElementById('lots').value = cfg.defaultLots;
+  document.getElementById('lev').value = cfg.defaultLev;
+  document.getElementById('unit_per_lot').value = cfg.defaultUpl;
+  document.getElementById('unit_per_lot').step = cfg.uplStep;
+  document.getElementById('unit_entry').textContent = cfg.entryUnit;
+  document.getElementById('lbl_entry').textContent = cfg.entryUnit;
+  document.getElementById('unit_upl').textContent = cfg.uplUnit;
+  document.getElementById('unitPerLotLabel').childNodes[0].textContent = cfg.uplLabel + ' ';
+
+  document.getElementById('rr_display').className = 'm-val ' + cfg.accentClass;
+
+  const calcLabels = { btc: 'CALCULATE', silver: 'CALCULATE SILVER TRADE', gold: 'CALCULATE GOLD TRADE' };
+  document.getElementById('calcBtn').textContent = calcLabels[a];
+
+  // Update lot stepper step size per asset
+  const lotSteps = { btc: 1, silver: 5, gold: 1 };
+  const lotStep = lotSteps[a] || 1;
+  // Override stepField for lots using asset-specific step
+  window._lotStep = lotStep;
+  updateLotStepLabel();
+
+  document.getElementById('results').classList.remove('show');
+  updateContractInfo();
+  calculate();
+}
+
+function updateContractInfo() {
+  const cfg = ASSETS[asset];
+  const entry = parseFloat(document.getElementById('entry').value) || cfg.defaultEntry;
+  const upl   = parseFloat(document.getElementById('unit_per_lot').value) || cfg.defaultUpl;
+  const lev   = parseFloat(document.getElementById('lev').value) || cfg.defaultLev;
+
+  // Contract info banner
+  const items = cfg.contractInfo({ entry, upl, lev });
+  document.getElementById('contractInfo').innerHTML = items.map((item, i) =>
+    `<span class="ci-item">${item.k}: <span>${item.v}</span></span>${i < items.length-1 ? '<span class="ci-sep">·</span>' : ''}`
+  ).join('');
+
+  // Spec note
+  const sp = cfg.spec({ entry, upl, lev });
+  document.getElementById('specTitle').textContent = sp.title;
+  document.getElementById('specBody').textContent = sp.body;
+}
+
+function setDir(d) {
+  direction = d;
+  document.querySelectorAll('.dir-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.dir-btn.' + d).classList.add('active');
+  autoCalc();
+}
+
+function autoCalc() { updateContractInfo(); calculate(); }
+
+function stepField(id, delta) {
+  const el = document.getElementById(id);
+  let val = parseFloat(el.value) || 0;
+  val = Math.round((val + delta) * 10000) / 10000; // avoid float precision issues
+  // enforce minimums
+  if (id === 'lots')   val = Math.max(1, val);
+  if (id === 'sl_usd') val = Math.max(0.2, Math.round(val * 10) / 10);
+  if (id === 'rr')     val = Math.max(0.1, Math.round(val * 10) / 10);
+  el.value = val;
+  autoCalc();
+}
+
+// Update lot step label based on asset
+function updateLotStepLabel() {
+  const el = document.getElementById('lots_step_label');
+  if (!el) return;
+  const stepMap = { btc: '±1 lot', silver: '±5 lots', gold: '±1 lot' };
+  el.textContent = stepMap[asset] || '±1 lot';
+}
+
+function fmt(n, dec=2) { return Number(n).toFixed(dec); }
+function fmtN(n, dec=2) {
+  return Number(n).toLocaleString('en-US', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+}
+
+function smartDecimals(val) {
+  if (val === 0) return 3;
+  const abs = Math.abs(val);
+  if (abs >= 1000) return 1;
+  if (abs >= 100)  return 2;
+  if (abs >= 1)    return 3;
+  if (abs >= 0.1)  return 4;
+  if (abs >= 0.01) return 5;
+  if (abs >= 0.001)return 6;
+  return 8;
+}
+
+function calculate() {
+  const cfg    = ASSETS[asset];
+  const entry  = parseFloat(document.getElementById('entry').value) || 0;
+  const lots   = parseFloat(document.getElementById('lots').value) || 0;
+  const sl_usd = parseFloat(document.getElementById('sl_usd').value) || 0;
+  const rr     = parseFloat(document.getElementById('rr').value) || 0;
+  const lev    = parseFloat(document.getElementById('lev').value) || 100;
+  const upl    = parseFloat(document.getElementById('unit_per_lot').value) || 0;
+
+  if (!entry || !lots || !sl_usd || !rr || !upl) return;
+
+  const totalUnits = upl * lots;
+  const pnlPerPt   = totalUnits;           // $ per 1 price point move
+  const slPts      = sl_usd / pnlPerPt;
+  const tpUsd      = sl_usd * rr;
+  const tpPts      = tpUsd / pnlPerPt;
+
+  const pd  = cfg.priceDecimals;
+  const ptd = Math.max(cfg.ptsDecimals, smartDecimals(slPts));
+
+  const slPrice = direction === 'long' ? entry - slPts : entry + slPts;
+  const tpPrice = direction === 'long' ? entry + tpPts : entry - tpPts;
+
+  const marginPerLot  = cfg.marginFormula(entry, upl, lev);
+  const marginTotal   = marginPerLot * lots;
+  // Capital = full position value (without leverage)
+  const capitalPerLot = entry * upl;
+  const capitalTotal  = capitalPerLot * lots;
+
+  // ── BIG CARDS ──
+  document.getElementById('sl_pts').textContent = fmtN(slPts, ptd) + ' PTS';
+  document.getElementById('tp_pts').textContent = fmtN(tpPts, ptd) + ' PTS';
+  document.getElementById('sl_price').textContent = fmt(slPrice, pd) + ' ' + cfg.entryUnit;
+  document.getElementById('tp_price').textContent = fmt(tpPrice, pd) + ' ' + cfg.entryUnit;
+  document.getElementById('sl_loss_display').textContent = 'Loss: -$' + fmt(sl_usd, 4) + ' USD';
+  document.getElementById('tp_gain_display').textContent = 'Gain: +$' + fmt(tpUsd, 4) + ' USD';
+
+  // ── METRICS ──
+  document.getElementById('rr_display').textContent = '1 : ' + fmt(rr, 1);
+
+  // Capital Used
+  document.getElementById('capital_used').textContent = '$' + fmt(capitalTotal, 4);
+  document.getElementById('capital_sub').textContent = fmt((capitalTotal / cfg.availMargin) * 100, 1) + '× of avl (notional)';
+
+  // Margin Used
+  document.getElementById('margin_used').textContent = '$' + fmt(marginTotal, 4);
+  document.getElementById('margin_sub').textContent = fmt((marginTotal / cfg.availMargin) * 100, 1) + '% of avl margin';
+
+  // Exposure
+  const expLabels = { btc: 'BTC Exposure', silver: 'SLVON Exposure', gold: 'PAXG Exposure' };
+  const expUnits  = { btc: ' BTC', silver: ' SLVON', gold: ' PAXG' };
+  const expSubs   = { btc: 'total BTC size', silver: 'total SLVON units', gold: 'total PAXG units' };
+  document.getElementById('expLabel').textContent = expLabels[asset];
+  document.getElementById('exp_val').textContent  = fmt(totalUnits, 4) + expUnits[asset];
+  document.getElementById('exp_sub').textContent  = expSubs[asset];
+
+  document.getElementById('max_profit').textContent = '+$' + fmt(tpUsd, 4);
+
+  // ── LADDER ──
+  const lhPriceLabels = { btc: 'PRICE (USD)', silver: 'PRICE (USD)', gold: 'PRICE (USD)' };
+  document.getElementById('lhPrice').textContent = lhPriceLabels[asset];
+  document.getElementById('lhPts').textContent   = 'POINTS';
+
+  const body = document.getElementById('ladderBody');
+  body.innerHTML = '';
+
+  const rows = [];
+  rows.push({ label: 'STOP LOSS',   price: slPrice, pts: -slPts, pnl: -sl_usd, cls: 'sl-zone',    pill: 'pill-sl' });
+
+  const slMid    = (slPrice + entry) / 2;
+  const slMidPts = direction === 'long' ? slMid - entry : entry - slMid;
+  rows.push({ label: '50% SL Zone', price: slMid,   pts: slMidPts,  pnl: slMidPts * pnlPerPt, cls: 'sl-zone',    pill: null });
+
+  rows.push({ label: 'ENTRY',       price: entry,   pts: 0,    pnl: 0, cls: 'entry-zone', pill: 'pill-entry' });
+
+  [0.25, 0.5, 0.75, 1].forEach((frac) => {
+    const p   = tpPts * frac;
+    const pr  = direction === 'long' ? entry + p : entry - p;
+    const pnl = p * pnlPerPt;
+    rows.push({ label: frac === 1 ? 'TAKE PROFIT' : 'TP ' + (frac*100) + '%', price: pr, pts: p, pnl, cls: 'tp-zone', pill: frac === 1 ? 'pill-tp' : null });
+  });
+
+  if (direction === 'long') rows.reverse();
+
+  rows.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'ladder-row ' + r.cls;
+    const pillHtml = r.pill ? '<span class="zone-pill ' + r.pill + '">' + (r.pill === 'pill-sl' ? 'SL' : r.pill === 'pill-tp' ? 'TP' : 'ENTRY') + '</span>' : '';
+    const pnlStr   = r.pnl === 0 ? '—' : (r.pnl > 0 ? '+$' + fmt(r.pnl, 4) : '-$' + fmt(Math.abs(r.pnl), 4));
+    const ptsStr   = r.pts === 0 ? '0' : (r.pts > 0 ? '+' + fmtN(r.pts, ptd) : '-' + fmtN(Math.abs(r.pts), ptd));
+    div.innerHTML = '<span>' + r.label + pillHtml + '</span><span>' + fmt(r.price, pd) + '</span><span>' + ptsStr + '</span><span>' + pnlStr + '</span>';
+    body.appendChild(div);
+  });
+
+  // ── SUMMARY ──
+  const assetLabels = { btc: 'BTC', silver: 'SILVER', gold: 'GOLD' };
+  const unitLabels  = { btc: ' BTC', silver: ' SLVON', gold: ' PAXG' };
+  const assetName   = assetLabels[asset];
+  const sizeStr     = fmt(totalUnits, 4) + unitLabels[asset];
+
+  document.getElementById('beBox').innerHTML =
+    '<strong>' + assetName + ' Trade Summary</strong><br>' +
+    'Direction: <span class="be-val">' + direction.toUpperCase() + '</span> &nbsp;|&nbsp; ' +
+    'Entry: <span class="be-val">' + fmt(entry, pd) + '</span> &nbsp;|&nbsp; ' +
+    'Lots: <span class="be-val">' + lots + '</span> &nbsp;|&nbsp; ' +
+    'Size: <span class="be-val">' + sizeStr + '</span><br>' +
+    'SL: <span style="color:var(--red)">-' + fmtN(slPts, ptd) + ' pts</span> &rarr; Price <span style="color:var(--red)">' + fmt(slPrice, pd) + '</span> &rarr; Loss <span style="color:var(--red)">-$' + fmt(sl_usd, 4) + '</span><br>' +
+    'TP: <span style="color:var(--green)">+' + fmtN(tpPts, ptd) + ' pts</span> &rarr; Price <span style="color:var(--green)">' + fmt(tpPrice, pd) + '</span> &rarr; Gain <span style="color:var(--green)">+$' + fmt(tpUsd, 4) + '</span><br>' +
+    'Capital (notional): <span class="be-val">$' + fmt(capitalTotal, 4) + '</span> &nbsp;|&nbsp; ' +
+    'Margin: <span class="be-val">$' + fmt(marginTotal, 4) + '</span> &nbsp;|&nbsp; ' +
+    'R:R: <span class="be-val">1 : ' + fmt(rr, 2) + '</span> &nbsp;|&nbsp; ' +
+    'P&L/pt: <span class="be-val">$' + fmt(pnlPerPt, 4) + '</span>';
+
+  document.getElementById('results').classList.add('show');
+}
+
+// init
+window._lotStep = 1;
+</script>
+</body>
+</html>
